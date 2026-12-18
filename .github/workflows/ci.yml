@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    name: macOS tests
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - run: swift --version
+      - run: swift test
+  ios:
+    name: iOS simulator tests
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - run: xcodebuild -version
+      - name: Select available iPhone simulator
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess
+          devices = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"]))["devices"]
+          phones = [d for runtime, entries in devices.items() if ".iOS-" in runtime
+                    for d in entries if d["name"].startswith("iPhone")]
+          if not phones:
+              raise SystemExit("No available iPhone simulator")
+          with open(os.environ["GITHUB_ENV"], "a") as env:
+              env.write("SIMULATOR_ID=" + phones[0]["udid"] + "\n")
+          PY
+      - run: >-
+          xcodebuild -scheme "FilesUI"
+          -destination "platform=iOS Simulator,id=$SIMULATOR_ID"
+          CODE_SIGNING_ALLOWED=NO -parallel-testing-enabled NO test

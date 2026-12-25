@@ -76,16 +76,18 @@ public extension NSImage {
         }
         let x     = floor((resizedImage.width - targetSize.width) / 2)
         let y     = floor((resizedImage.height - targetSize.height) / 2)
-        let frame = NSRect(x: x, y: y, width: targetSize.width, height: targetSize.height)
-
-        guard let representation = resizedImage.bestRepresentation(for: frame, context: nil, hints: nil) else {
-            return nil
-        }
+        let sourceRect = NSRect(x: x, y: y, width: targetSize.width, height: targetSize.height)
 
         let image = NSImage(size: targetSize,
                             flipped: false,
                             drawingHandler: { (destinationRect: NSRect) -> Bool in
-            return representation.draw(in: destinationRect)
+            resizedImage.draw(in: destinationRect,
+                              from: sourceRect,
+                              operation: .copy,
+                              fraction: 1,
+                              respectFlipped: true,
+                              hints: nil)
+            return true
         })
 
         return image
